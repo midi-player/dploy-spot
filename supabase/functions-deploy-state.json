@@ -4,6 +4,10 @@
     "generate-voice": {
       "hasChanged": false,
       "hash": "da3e7aacc044bb9178a71fb199c144af74ad4eb1e684003c4bcb983dffc5169e"
+    },
+    "send-spot-email": {
+      "hasChanged": false,
+      "hash": "5a073787e9dde16d7d4fc24f8945f282fac65bca69a6dbb290075e76f2aebc38"
     }
   }
 }

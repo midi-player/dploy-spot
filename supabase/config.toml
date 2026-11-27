@@ -1,2 +1,5 @@
 [functions.generate-voice]
 verify_jwt = false
+
+[functions.send-spot-email]
+verify_jwt = false
