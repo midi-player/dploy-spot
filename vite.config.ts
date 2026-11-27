@@ -30,7 +30,7 @@ function elevenLabsProxy(env: Record<string, string>): Plugin {
             const escape = (value = '') => value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
             const from = env.MAIL_FROM || 'Dploy <hello@dploy.audio>';
             const bcc = env.MAIL_BCC || 'hello@dploy.audio';
-            const subject = 'Dploy, In store Out Loud!';
+            const subject = 'Dploy! Votre spot audio suite à votre visite sur notre stand';
             const slug = (v = '') => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
             const fileName = `${['dploy', slug(product), slug(era)].filter(Boolean).map((part) => part.toLowerCase()).join('-')}.mp3`;
             const productEn: Record<string, string> = { 'Bananes': 'Bananas', 'Chips': 'Chips', 'Glaces': 'Ice cream', 'Tomates': 'Tomatoes', 'Sardines': 'Sardines', 'Maillots de foot': 'Football jerseys', "Calendriers de l'avent": 'Advent calendars', 'Sapins de Noël': 'Christmas trees', 'Savon': 'Soap', 'Douche Litchi': 'Lychee shower gel', 'Gigoteuse bébé': 'Baby sleeping bag' };

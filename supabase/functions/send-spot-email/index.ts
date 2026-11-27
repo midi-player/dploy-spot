@@ -54,7 +54,7 @@ ${logoImg}
 
     const transport = nodemailer.createTransport({ host: Deno.env.get("SMTP_HOST") ?? "smtp.gmail.com", port: 465, secure: true, auth: { user, pass } });
     await transport.sendMail({
-      from, to, bcc, subject: "Dploy, In store Out Loud!", html,
+      from, to, bcc, subject: "Dploy! Votre spot audio suite à votre visite sur notre stand", html,
       attachments: [
         { filename: fileName, content: audio, encoding: "base64", contentType: "audio/mpeg" },
         { filename: "dploy-logo.png", content: LOGO_BASE64, encoding: "base64", cid: "dploy-logo", contentType: "image/png" },
