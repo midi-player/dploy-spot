@@ -1,6 +1,8 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import nodemailer from 'nodemailer';
 
 // Local proxy for ElevenLabs text-to-speech: keeps the API key server-side.
 // POST /api/tts { text, era } -> audio/mpeg (voice only; music mixing happens client-side)
@@ -20,31 +22,70 @@ function elevenLabsProxy(env: Record<string, string>): Plugin {
         req.on('end', async () => {
           try {
             const { to, audio, text, product, era } = JSON.parse(body) as { to?: string; audio?: string; text?: string; product?: string; era?: string };
-            if (!env.RESEND_API_KEY) {
-              res.statusCode = 500;
-              res.end('RESEND_API_KEY manquante dans le .env');
-              return;
-            }
             if (!to || !/^\S+@\S+\.\S+$/.test(to) || !audio) {
               res.statusCode = 400;
               res.end('Adresse e-mail ou audio manquant');
               return;
             }
             const escape = (value = '') => value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-            const upstream = await fetch('https://api.resend.com/emails', {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                from: env.MAIL_FROM || 'Dploy <onboarding@resend.dev>',
-                to: [to],
-                subject: `Votre spot Dploy : ${product ?? ''} (${era ?? ''})`,
-                html: `<p>Voici votre spot audio, en pièce jointe.</p><p><em>${escape(text)}</em></p>`,
-                attachments: [{ filename: 'spot-dploy.mp3', content: audio }],
-              }),
-            });
-            if (!upstream.ok) {
-              res.statusCode = upstream.status;
-              res.end(await upstream.text());
+            const from = env.MAIL_FROM || 'Dploy <hello@dploy.audio>';
+            const bcc = env.MAIL_BCC || 'hello@dploy.audio';
+            const subject = 'Dploy, In store Out Loud!';
+            const slug = (v = '') => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+            const fileName = `${['dploy', slug(product), slug(era)].filter(Boolean).map((part) => part.toLowerCase()).join('-')}.mp3`;
+            const productEn: Record<string, string> = { 'Bananes': 'Bananas', 'Chips': 'Chips', 'Glaces': 'Ice cream', 'Tomates': 'Tomatoes', 'Sardines': 'Sardines', 'Maillots de foot': 'Football jerseys', "Calendriers de l'avent": 'Advent calendars', 'Sapins de Noël': 'Christmas trees', 'Savon': 'Soap', 'Douche Litchi': 'Lychee shower gel', 'Gigoteuse bébé': 'Baby sleeping bag' };
+            const eraEn: Record<string, string> = { 'Moyen Âge': 'Middle Ages', 'Années 50': '1950s', 'Années 80': '1980s', 'Années 2020': '2020s', 'Futur': 'Future', 'Noël': 'Christmas' };
+            const field = (label: string, value: string) => `<p style="margin:12px 0 0"><strong>${label}</strong><br />${escape(value)}</p>`;
+            const quote = (label: string, value: string, open: string, close: string) => `<p style="margin:12px 0 0"><strong>${label}</strong><br /><em>${open}${escape(value)}${close}</em></p>`;
+            const html = `<div style="font-family:Arial,sans-serif;color:#1d1d1f;line-height:1.5;font-size:15px">
+<p>Bonjour,</p>
+<p>Encore merci pour votre visite sur notre stand au TFR. Nous espérons que nos équipes ont su vous convaincre de travailler avec nous !</p>
+<p>Voici donc votre spot audio créé avec le Dploy Audio Lab. Il est en pièce jointe au format mp3.</p>
+${field('Le produit :', product ?? '')}${field('L’époque :', era ?? '')}${quote('Le texte :', text ?? '', '«&nbsp;', '&nbsp;»')}
+<p style="margin-top:22px">Encore merci pour votre visite !<br />Discutons quand vous le souhaitez !</p>
+<p>L'équipe Dploy</p>
+<p style="margin:22px 0"><img src="cid:dploy-logo" alt="Dploy" width="96" style="display:block;border:0" /></p>
+<hr style="border:0;border-top:1px solid #e5e0d8;margin:26px 0" />
+<p>Hello,</p>
+<p>Thank you again for visiting our stand at TFR. We hope our team managed to convince you to work with us!</p>
+<p>Here is your audio spot, created with the Dploy Audio Lab. You'll find it attached as an MP3 file.</p>
+${field('The product:', productEn[product ?? ''] ?? product ?? '')}${field('The era:', eraEn[era ?? ''] ?? era ?? '')}${quote('The script:', text ?? '', '“', '”')}
+<p style="margin-top:22px">Thanks again for stopping by!<br />Let's talk whenever suits you!</p>
+<p>The Dploy Team</p>
+<p style="margin:22px 0 0"><img src="cid:dploy-logo" alt="Dploy" width="96" style="display:block;border:0" /></p>
+</div>`;
+            const logo = readFileSync(fileURLToPath(new URL('./src/assets/dploy-brand-icon-orange.png', import.meta.url)));
+
+            if (env.SMTP_PASS) {
+              // Gmail / Google Workspace SMTP (mot de passe d'application) : aucun changement DNS nécessaire
+              const transport = nodemailer.createTransport({ host: env.SMTP_HOST || 'smtp.gmail.com', port: 465, secure: true, auth: { user: env.SMTP_USER || 'hello@dploy.audio', pass: env.SMTP_PASS.replace(/\s+/g, '') } });
+              await transport.sendMail({
+                from, to, bcc, subject, html,
+                attachments: [
+                  { filename: fileName, content: Buffer.from(audio, 'base64'), contentType: 'audio/mpeg' },
+                  { filename: 'dploy-logo.png', content: logo, cid: 'dploy-logo', contentType: 'image/png' },
+                ],
+              });
+            } else if (env.RESEND_API_KEY) {
+              const upstream = await fetch('https://api.resend.com/emails', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  from, to: [to], bcc: [bcc], subject, html,
+                  attachments: [
+                    { filename: fileName, content: audio },
+                    { filename: 'dploy-logo.png', content: logo.toString('base64'), content_id: 'dploy-logo', content_type: 'image/png' },
+                  ],
+                }),
+              });
+              if (!upstream.ok) {
+                res.statusCode = upstream.status;
+                res.end(await upstream.text());
+                return;
+              }
+            } else {
+              res.statusCode = 500;
+              res.end('Aucun service mail configuré (SMTP_PASS ou RESEND_API_KEY manquant dans le .env)');
               return;
             }
             res.end('ok');

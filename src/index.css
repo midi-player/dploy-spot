@@ -266,3 +266,6 @@ button { cursor: pointer; }
   .orbit-card img { height: 15.5cqw; border-radius: .9cqw; }
   .orbit-card span { font-size: max(8px, 1.9cqw); padding: 1.3cqw .7cqw .3cqw; }
 }
+
+/* footer sans trait */
+.landing-footer { border-top: 1px solid rgba(35,40,57,.12) !important; }

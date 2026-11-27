@@ -24,7 +24,7 @@ import maillotImage from '@/assets/maillot.svg';
 import calendrierImage from '@/assets/calendrier.svg';
 import sapinImage from '@/assets/sapin.svg';
 import noelImage from '@/assets/noel.svg';
-import { mixVoiceWithMusic } from '@/audioMix';
+import { blobToMp3, mixVoiceWithMusic } from '@/audioMix';
 
 type Product = { name: string; image: string; accent: string };
 type Era = { name: string; year: string; image: string; className?: string };
@@ -152,22 +152,29 @@ function App() {
     setMailStatus('sending');
     setMailError('');
     try {
-      const blob = await (await fetch(audioUrl)).blob();
+      const blob = await blobToMp3(await (await fetch(audioUrl)).blob());
       const audio = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(',')[1]);
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(blob);
       });
-      const response = await fetch('/api/send-email', {
+      const response = await fetch(import.meta.env.DEV ? '/api/send-email' : `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-spot-email`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: mailTo.trim(), audio, text: intention, product: product.name, era: era.year }),
+        headers: {
+          'Content-Type': 'application/json',
+          ...(import.meta.env.DEV ? {} : {
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+          }),
+        },
+        body: JSON.stringify({ to: mailTo.trim(), audio, text: intention, product: product.name, era: era.name }),
       });
       if (!response.ok) throw new Error(await response.text());
       setMailStatus('sent');
     } catch (error) {
-      setMailError(error instanceof Error ? error.message : 'Erreur inconnue');
+      const raw = error instanceof Error ? error.message : '';
+      setMailError(/not verified/i.test(raw) ? 'Le domaine d’envoi n’est pas encore vérifié.' : /only send testing emails|own email/i.test(raw) ? 'Mode test : seule l’adresse du compte peut recevoir le mail.' : 'L’envoi a échoué. Réessayez dans un instant.');
       setMailStatus('error');
     }
   };

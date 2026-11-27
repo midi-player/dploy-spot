@@ -97,3 +97,31 @@ export async function mixVoiceWithMusic(voiceBlob: Blob, era: string): Promise<B
   const rendered = await offCtx.startRendering();
   return encodeWav(rendered);
 }
+
+// Convert any decodable audio blob (wav/mp3) to a real MP3 (128 kbps) for e-mail attachments.
+export async function blobToMp3(blob: Blob): Promise<Blob> {
+  const { Mp3Encoder } = await import('@breezystack/lamejs');
+  const ctx = new AudioContext();
+  const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+  await ctx.close();
+  const toInt16 = (data: Float32Array) => {
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++) {
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  };
+  const left = toInt16(decoded.getChannelData(0));
+  const right = decoded.numberOfChannels > 1 ? toInt16(decoded.getChannelData(1)) : left;
+  const encoder = new Mp3Encoder(2, decoded.sampleRate, 128);
+  const parts: Uint8Array[] = [];
+  const block = 1152;
+  for (let i = 0; i < left.length; i += block) {
+    const chunk = encoder.encodeBuffer(left.subarray(i, i + block), right.subarray(i, i + block));
+    if (chunk.length) parts.push(new Uint8Array(chunk));
+  }
+  const end = encoder.flush();
+  if (end.length) parts.push(new Uint8Array(end));
+  return new Blob(parts, { type: 'audio/mpeg' });
+}
