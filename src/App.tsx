@@ -47,9 +47,17 @@ const eraDiffusion: Record<string, string> = {
   '1500': 'il sera diffusé via des ménestrels et sera facturé 5 écus.',
   '1950': 'il sera diffusé via la radio à transistor et sera facturé 50 francs.',
   '1980': 'il sera diffusé via des cassettes audio et sera facturé 100 francs.',
-  '2020': 'il sera diffusé via des podcasts et sera facturé 1 000 euros.',
+  '2020': 'il sera diffusé en magasins et sera facturé 1000€.',
   '2500': 'il sera diffusé via des hologrammes et sera facturé 50 tokens.',
   'Noël': 'il sera diffusé par le traîneau du Père Noël et sera facturé un biscuit et un verre de lait.',
+};
+
+const eraOrigin: Record<string, string> = {
+  '1500': 'du Moyen Âge',
+  '1950': 'des années 50',
+  '1980': 'des années 80',
+  '2500': 'du futur',
+  'Noël': 'de Laponie',
 };
 
 const eras: Era[] = [
@@ -254,7 +262,7 @@ function App() {
         <TopBar onHome={() => setScreen('home')} onBack={() => setScreen('wizard')} onLibrary={openLibrary} />
         <p className="back-link page-back" onClick={() => setScreen('wizard')}><ArrowLeft size={28} /> Retour</p>
         <div className="result-content">
-          <div className="result-heading"><h1>Et voilà votre spot<br />pour <em>{era.year}</em>,<br /><span className="diffusion-text">{eraDiffusion[era.year] ?? ''}</span></h1></div>
+          <div className="result-heading"><h1>Et voilà votre spot{eraOrigin[era.year] ? <><br />tout droit venu <em>{eraOrigin[era.year]}</em></> : null},<br /><span className="diffusion-text">{eraDiffusion[era.year] ?? ''}</span></h1></div>
           <div className="result-grid">
             <div className="result-details">
               <div className="ad-script"><p className="ad-script-label">Le texte de votre pub</p>{editingText ? <textarea className="ad-script-input" value={draftText} maxLength={300} autoFocus onChange={(e) => setDraftText(e.target.value)} /> : <p className="ad-script-text">{intention}</p>}<div className="ad-script-actions">{editingText ? <><button className="secondary-button" onClick={saveEditText} disabled={!draftText.trim()}><Check size={14} /> Valider</button><button className="secondary-button" onClick={() => setEditingText(false)}><X size={14} /> Annuler</button></> : <><button className="secondary-button" onClick={regenerateText} disabled={audioStatus === 'loading'}><RefreshCw size={14} /> Régénérer</button><button className="secondary-button" onClick={startEditText} disabled={audioStatus === 'loading'}><Pencil size={14} /> Modifier</button></>}</div></div>
