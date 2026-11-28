@@ -24,6 +24,8 @@ Deno.serve(async (request: Request) => {
       ? "WG2N3ZIZa50759A2vXlt"
       : era === "1980"
         ? "TBdJAxIBr3n1qyPrbqln"
+        : era === "2020"
+          ? "KBOS933EzlMqtJgAWQQ7"
         : era === "Noël"
           ? Deno.env.get("ELEVENLABS_Pere_Noel") ?? Deno.env.get("ELEVENLABS_VOICE_ID")
           : Deno.env.get(`ELEVENLABS_VOICE_${era}`) ?? Deno.env.get("ELEVENLABS_VOICE_ID");
