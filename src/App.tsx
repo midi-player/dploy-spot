@@ -5,7 +5,6 @@ import {
   ArrowRight,
   AudioLines,
   Check,
-  Download,
   Library,
   Mail,
   Pause,
@@ -160,29 +159,10 @@ function App() {
     setMailStatus('sending');
     setMailError('');
     try {
-      const blob = await blobToMp3(await (await fetch(audioUrl)).blob());
-      const audio = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(blob);
-      });
-      const response = await fetch(import.meta.env.DEV ? '/api/send-email' : `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-spot-email`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(import.meta.env.DEV ? {} : {
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-            apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
-          }),
-        },
-        body: JSON.stringify({ to: mailTo.trim(), audio, text: intention, product: product.name, era: era.name }),
-      });
-      if (!response.ok) throw new Error(await response.text());
+      await sendSpotMail(await (await fetch(audioUrl)).blob(), { to: mailTo, text: intention, product: product.name, era: era.name });
       setMailStatus('sent');
     } catch (error) {
-      const raw = error instanceof Error ? error.message : '';
-      setMailError(/not verified/i.test(raw) ? 'Le domaine d’envoi n’est pas encore vérifié.' : /only send testing emails|own email/i.test(raw) ? 'Mode test : seule l’adresse du compte peut recevoir le mail.' : 'L’envoi a échoué. Réessayez dans un instant.');
+      setMailError(error instanceof Error ? error.message : 'L’envoi a échoué.');
       setMailStatus('error');
     }
   };
@@ -358,9 +338,48 @@ function Root() { return <App />; }
 
 export default Root;
 
+async function sendSpotMail(source: Blob, fields: { to: string; text: string; product: string; era: string }) {
+  try {
+    const blob = await blobToMp3(source);
+    const audio = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    const response = await fetch(import.meta.env.DEV ? '/api/send-email' : `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-spot-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(import.meta.env.DEV ? {} : {
+          Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+          apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        }),
+      },
+      body: JSON.stringify({ to: fields.to.trim(), audio, text: fields.text, product: fields.product, era: fields.era }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : '';
+    throw new Error(/not verified/i.test(raw) ? 'Le domaine d’envoi n’est pas encore vérifié.' : /only send testing emails|own email/i.test(raw) ? 'Mode test : seule l’adresse du compte peut recevoir le mail.' : 'L’envoi a échoué. Réessayez dans un instant.');
+  }
+}
+
 function LibraryScreen({ onHome, onBack, onNew, onEdit }: { onHome: () => void; onBack: () => void; onNew: () => void; onEdit: (spot: SavedSpot) => void }) {
   const [open, setOpen] = useState<SavedSpot | null>(null);
   const [openUrl, setOpenUrl] = useState('');
+  const [mailForm, setMailForm] = useState(false);
+  const [mailTo, setMailTo] = useState('');
+  const [mailStatus, setMailStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [mailError, setMailError] = useState('');
+  const closeModal = () => { setOpen(null); setMailForm(false); setMailStatus('idle'); setMailError(''); };
+  const sendLibraryMail = async () => {
+    if (!open) return;
+    setMailStatus('sending');
+    setMailError('');
+    try { await sendSpotMail(open.blob, { to: mailTo, text: open.text, product: open.product, era: open.era }); setMailStatus('sent'); }
+    catch (error) { setMailError(error instanceof Error ? error.message : 'L’envoi a échoué.'); setMailStatus('error'); }
+  };
   useEffect(() => { if (!open) { setOpenUrl(''); return; } const u = URL.createObjectURL(open.blob); setOpenUrl(u); return () => URL.revokeObjectURL(u); }, [open]);
   const [spots, setSpots] = useState<SavedSpot[] | null>(null);
   const [playingId, setPlayingId] = useState('');
@@ -405,14 +424,21 @@ function LibraryScreen({ onHome, onBack, onNew, onEdit }: { onHome: () => void; 
         )}
       </div>
       {open && (
-        <div className="modal-overlay" onClick={() => setOpen(null)}>
+        <div className="modal-overlay" onClick={closeModal}>
           <div className="modal library-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setOpen(null)}><X size={18} /></button>
+            <button className="modal-close" onClick={closeModal}><X size={18} /></button>
             <h2>{open.product} · {open.era}</h2>
             <p>{open.text}</p>
             {openUrl && <audio controls src={openUrl} style={{ width: '100%' }} />}
+            {mailForm && (mailStatus === 'sent' ? <p className="mail-sent">C’est parti ! Le spot a été envoyé à {mailTo}.</p> : <>
+              <input className="modal-input mail-input" type="email" placeholder="vous@exemple.fr" autoFocus value={mailTo} onChange={(e) => setMailTo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && /^\S+@\S+\.\S+$/.test(mailTo)) void sendLibraryMail(); }} />
+              {mailStatus === 'error' && <p className="mail-error">{mailError || 'L’envoi a échoué.'}</p>}
+            </>)}
             <div className="library-modal-actions">
-              <a className="primary-button" href={openUrl} download={`spot-${open.product}-${open.era}.wav`.replace(/\s+/g, '-')}><Download size={16} /> Télécharger</a>
+              {mailForm && mailStatus !== 'sent'
+                ? <button className="primary-button" onClick={sendLibraryMail} disabled={!/^\S+@\S+\.\S+$/.test(mailTo) || mailStatus === 'sending'}>{mailStatus === 'sending' ? 'Envoi…' : <><Mail size={16} /> Envoyer</>}</button>
+                : mailStatus === 'sent' ? null
+                : <button className="primary-button" onClick={() => setMailForm(true)}><Mail size={16} /> Envoyer par mail</button>}
               <button className="secondary-button" onClick={() => onEdit(open)}><Pencil size={15} /> Modifier</button>
             </div>
           </div>

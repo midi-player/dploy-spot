@@ -269,3 +269,8 @@ button { cursor: pointer; }
 
 /* footer sans trait */
 .landing-footer { border-top: 1px solid rgba(35,40,57,.12) !important; }
+
+/* mail depuis Mes spots */
+.library-modal .mail-input { height: auto; margin-top: 12px; font-size: 18px; padding: 16px 18px; }
+.library-modal .mail-error { margin: 10px 0 0; }
+.library-modal .mail-sent { color: #2d3638; font-size: 16px; margin: 16px 0 0; }
