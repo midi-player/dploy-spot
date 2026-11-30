@@ -3,7 +3,7 @@
   "functions": {
     "generate-voice": {
       "hasChanged": false,
-      "hash": "da3e7aacc044bb9178a71fb199c144af74ad4eb1e684003c4bcb983dffc5169e"
+      "hash": "ea480399bd8c1317febf9f1eca2ac909e11ddd28213a0bd386b64023f3b9dc0f"
     },
     "send-spot-email": {
       "hasChanged": false,

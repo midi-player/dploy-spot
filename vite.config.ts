@@ -108,7 +108,14 @@ ${field('The product:', productEn[product ?? ''] ?? product ?? '')}${field('The 
           try {
             const { text, era } = JSON.parse(body) as { text?: string; era?: string };
             const apiKey = env.ELEVENLABS_API_KEY;
-            const voiceId = (era === 'Noël' ? env.ELEVENLABS_Pere_Noel : env[`ELEVENLABS_VOICE_${era}`]) || env.ELEVENLABS_VOICE_ID;
+            const voiceKeyByEra: Record<string, string> = {
+              '1500': 'ELEVENLABS_VOICE_1500',
+              '1950': 'ELEVENLABS_VOICE_1950',
+              '1980': 'ELEVENLABS_VOICE_1980',
+              '2020': 'ELEVENLABS_VOICE_2020',
+              '2500': 'ELEVENLABS_VOICE_2500',
+            };
+            const voiceId = era === 'Noël' ? env.ELEVENLABS_Pere_Noel : env[voiceKeyByEra[era] ?? ''];
             if (!apiKey || !voiceId || !text?.trim()) {
               res.statusCode = 400;
               res.end('Missing ELEVENLABS_API_KEY, voice id or text');
